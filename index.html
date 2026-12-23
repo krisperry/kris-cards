@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Merry Christmas!</title>
+  <title>Merry Christmas e-Card</title>
   <style>
     * {
       box-sizing: border-box;
@@ -473,7 +473,10 @@
           <div class="inside-smoke-veil"></div>
           <div class="inner-lights" id="lights-left"></div>
           <canvas class="inner-snow" id="snow-left"></canvas>
-          
+          <div class="inside-content">
+            <div class="wreath">❄️🦌❄️</div>
+            <p>May your days be merry &amp; bright!</p>
+          </div>
         </div>
       </div>
 
@@ -486,8 +489,8 @@
         <div class="inside-content">
           <h2 id="greeting-header">Season's Greetings</h2>
           <p class="message">
-            Wishing you a cozy Christmas filled with warmth, laughter, and festive cheer. 
-            Here’s to a joyful holiday season and good things in the New Year!
+            Wishing you a wonderful Christmas filled with warmth, laughter, and festive cheer. 
+            Here’s to a joyful holiday season and a brilliant New Year ahead!
           </p>
           <div class="signature">
             Warm wishes
@@ -504,8 +507,10 @@
       const trimmed = (name || '').trim();
       if (trimmed) {
         header.textContent = `Merry Christmas, ${trimmed}!`;
+        document.title = `Merry Christmas, ${trimmed}!`;
       } else {
         header.textContent = "Season's Greetings";
+        document.title = "Merry Christmas e-Card";
       }
     }
 
@@ -542,11 +547,116 @@
       }
     });
 
+    // --- 8-Bit Chiptune "Jingle Bells" Web Audio Synth ---
+    let audioCtx = null;
+    let activeTimers = [];
+
+    function stopChiptune() {
+      activeTimers.forEach(id => clearTimeout(id));
+      activeTimers = [];
+      if (audioCtx && audioCtx.state !== 'closed') {
+        audioCtx.close().catch(() => {});
+        audioCtx = null;
+      }
+    }
+
+    function playChiptuneJingleBells() {
+      stopChiptune();
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContext) return;
+
+      audioCtx = new AudioContext();
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+
+      const NOTES = {
+        C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.00, A4: 440.00, B4: 493.88,
+        C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99,
+        C3: 130.81, F3: 174.61, G3: 196.00
+      };
+
+      const beat = 0.21; // crisp upbeat 8-bit tempo
+
+      // Classic "Jingle Bells" chorus: [leadNote, bassNote, durationInBeats]
+      const score = [
+        // Jin-gle bells, jin-gle bells
+        ['E5', 'C3', 1], ['E5', null, 1], ['E5', 'G3', 2],
+        ['E5', 'C3', 1], ['E5', null, 1], ['E5', 'G3', 2],
+        // Jin-gle all the way!
+        ['E5', 'C3', 1], ['G5', null, 1], ['C5', 'G3', 1.5], ['D5', null, 0.5],
+        ['E5', 'C3', 4],
+
+        // Oh what fun it is to ride
+        ['F5', 'F3', 1], ['F5', null, 1], ['F5', 'F3', 1.5], ['F5', null, 0.5],
+        ['F5', 'C3', 1], ['E5', null, 1], ['E5', 'C3', 1], ['E5', null, 0.5], ['E5', null, 0.5],
+        // In a one-horse o-pen sleigh!
+        ['E5', 'G3', 1], ['D5', null, 1], ['D5', 'G3', 1], ['E5', null, 1],
+        ['D5', 'G3', 2], ['G5', 'G3', 2],
+
+        // Jin-gle bells, jin-gle bells
+        ['E5', 'C3', 1], ['E5', null, 1], ['E5', 'G3', 2],
+        ['E5', 'C3', 1], ['E5', null, 1], ['E5', 'G3', 2],
+        // Jin-gle all the way!
+        ['E5', 'C3', 1], ['G5', null, 1], ['C5', 'G3', 1.5], ['D5', null, 0.5],
+        ['E5', 'C3', 4],
+
+        // Oh what fun it is to ride
+        ['F5', 'F3', 1], ['F5', null, 1], ['F5', 'F3', 1.5], ['F5', null, 0.5],
+        ['F5', 'C3', 1], ['E5', null, 1], ['E5', 'C3', 1], ['E5', null, 0.5], ['E5', null, 0.5],
+        // In a one-horse o-pen sleigh!
+        ['G5', 'G3', 1], ['G5', null, 1], ['F5', 'G3', 1], ['D5', null, 1],
+        ['C5', 'C3', 4]
+      ];
+
+      function triggerVoice(freq, type, startTime, duration, peakGain) {
+        if (!audioCtx || !freq) return;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, startTime);
+
+        // Snappy retro chiptune envelope
+        gain.gain.setValueAtTime(0.0001, startTime);
+        gain.gain.linearRampToValueAtTime(peakGain, startTime + 0.012);
+        gain.gain.exponentialRampToValueAtTime(peakGain * 0.65, startTime + duration * 0.65);
+        gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration * 0.92);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        osc.start(startTime);
+        osc.stop(startTime + duration);
+      }
+
+      let cursor = audioCtx.currentTime + 0.05;
+
+      score.forEach(([leadKey, bassKey, len]) => {
+        const dur = len * beat;
+        // Lead melody: square wave (classic NES/GameBoy pulse channel)
+        triggerVoice(NOTES[leadKey], 'square', cursor, dur, 0.065);
+        // Bass accompaniment: triangle wave (classic 8-bit triangle channel)
+        if (bassKey) {
+          triggerVoice(NOTES[bassKey], 'triangle', cursor, dur * 1.4, 0.09);
+        }
+        cursor += dur;
+      });
+    }
+
     function toggleCard() {
       const card = document.getElementById('christmas-card');
+      const willOpen = !card.classList.contains('open');
+
       requestAnimationFrame(() => {
         card.classList.toggle('open');
       });
+
+      if (willOpen) {
+        playChiptuneJingleBells();
+      } else {
+        stopChiptune();
+      }
     }
 
     // Populate Fairy Lights inside both left and right card pages
