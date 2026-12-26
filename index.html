@@ -21,6 +21,7 @@
       font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
       overflow: hidden;
       color: #fff;
+      -webkit-tap-highlight-color: transparent;
     }
 
     .card-container {
@@ -42,6 +43,7 @@
 
     .card.open {
       transform: translateX(50%);
+      cursor: default;
     }
 
     .card-front {
@@ -58,6 +60,7 @@
       transition: transform 1.2s cubic-bezier(0.25, 0.8, 0.25, 1);
       will-change: transform;
       z-index: 2;
+      cursor: pointer;
     }
 
     .card.open .card-front {
@@ -241,6 +244,7 @@
       transform: rotateY(180deg);
       border: 4px solid #f5d76e;
       color: #fff;
+      cursor: crosshair;
     }
 
     .inside-right {
@@ -250,6 +254,7 @@
       z-index: 1;
       justify-content: space-between;
       transform: rotateY(0deg);
+      cursor: crosshair;
     }
 
     .inside-bg {
@@ -289,15 +294,16 @@
       z-index: 2;
     }
 
-    /* Snowfall Canvas scoped INSIDE each open card page */
+    /* Interactive Snowfall + Accumulation Canvas scoped INSIDE each open card page */
     .inner-snow {
       position: absolute;
       top: 0;
       left: 0;
       width: 100%;
       height: 100%;
-      pointer-events: none;
-      z-index: 1;
+      pointer-events: auto;
+      touch-action: none;
+      z-index: 2;
     }
 
     /* Fairy Lights scoped along the top inside edge of each page */
@@ -365,11 +371,13 @@
       justify-content: center;
       width: 100%;
       height: 100%;
+      pointer-events: none;
     }
 
     .inside-right .inside-content {
       justify-content: space-between;
       padding-top: 14px;
+      padding-bottom: 12px;
     }
 
     .wreath {
@@ -410,7 +418,7 @@
       font-size: 1.4rem;
       line-height: 1.35;
       color: #ffea8f;
-      margin-bottom: 2px;
+      margin-bottom: 6px;
       text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95), 0 0 14px rgba(0, 0, 0, 0.8);
     }
 
@@ -418,6 +426,33 @@
       display: block;
       font-size: 1.3rem;
       color: #fdf6d8;
+    }
+
+    /* Subtle close button on inside top corner when open so snow dragging never accidentally shuts card */
+    .close-card-btn {
+      position: absolute;
+      top: 16px;
+      right: 14px;
+      z-index: 6;
+      background: rgba(15, 10, 12, 0.55);
+      border: 1px solid rgba(245, 215, 110, 0.6);
+      color: #fdf6d8;
+      font-size: 0.72rem;
+      padding: 3px 9px;
+      border-radius: 12px;
+      cursor: pointer;
+      pointer-events: auto;
+      opacity: 0;
+      transition: opacity 0.4s ease, background 0.2s ease;
+    }
+
+    .card.open .close-card-btn {
+      opacity: 0.85;
+    }
+
+    .close-card-btn:hover {
+      opacity: 1;
+      background: rgba(15, 10, 12, 0.85);
     }
 
     @media (max-width: 720px) {
@@ -447,11 +482,11 @@
 </head>
 <body>
 
-  <div class="card-container" onclick="toggleCard()">
+  <div class="card-container" id="card-container">
     <div class="card" id="christmas-card">
-      <div class="card-front">
+      <div class="card-front" id="card-front">
         <!-- Front Cover -->
-        <div class="front-face">
+        <div class="front-face" id="front-face">
           <div class="front-content">
             <div class="tree-icon">🎄</div>
             <h1 class="cover-title">
@@ -467,8 +502,8 @@
           </div>
         </div>
 
-        <!-- Inside Left Page -->
-        <div class="inside-left">
+        <!-- Inside Left Page (Pane A) -->
+        <div class="inside-left" id="inside-left">
           <div class="inside-bg"></div>
           <div class="inside-smoke-veil"></div>
           <div class="inner-lights" id="lights-left"></div>
@@ -480,12 +515,13 @@
         </div>
       </div>
 
-      <!-- Inside Right Page -->
-      <div class="inside-right">
+      <!-- Inside Right Page (Pane B) -->
+      <div class="inside-right" id="inside-right">
         <div class="inside-bg"></div>
         <div class="inside-smoke-veil"></div>
         <div class="inner-lights" id="lights-right"></div>
         <canvas class="inner-snow" id="snow-right"></canvas>
+        <button class="close-card-btn" id="close-card-btn" title="Close card">Close ✕</button>
         <div class="inside-content">
           <h2 id="greeting-header">Season's Greetings</h2>
           <p class="message">
@@ -576,35 +612,26 @@
         C3: 130.81, F3: 174.61, G3: 196.00
       };
 
-      const beat = 0.21; // crisp upbeat 8-bit tempo
+      const beat = 0.21;
 
-      // Classic "Jingle Bells" chorus: [leadNote, bassNote, durationInBeats]
       const score = [
-        // Jin-gle bells, jin-gle bells
         ['E5', 'C3', 1], ['E5', null, 1], ['E5', 'G3', 2],
         ['E5', 'C3', 1], ['E5', null, 1], ['E5', 'G3', 2],
-        // Jin-gle all the way!
         ['E5', 'C3', 1], ['G5', null, 1], ['C5', 'G3', 1.5], ['D5', null, 0.5],
         ['E5', 'C3', 4],
 
-        // Oh what fun it is to ride
         ['F5', 'F3', 1], ['F5', null, 1], ['F5', 'F3', 1.5], ['F5', null, 0.5],
         ['F5', 'C3', 1], ['E5', null, 1], ['E5', 'C3', 1], ['E5', null, 0.5], ['E5', null, 0.5],
-        // In a one-horse o-pen sleigh!
         ['E5', 'G3', 1], ['D5', null, 1], ['D5', 'G3', 1], ['E5', null, 1],
         ['D5', 'G3', 2], ['G5', 'G3', 2],
 
-        // Jin-gle bells, jin-gle bells
         ['E5', 'C3', 1], ['E5', null, 1], ['E5', 'G3', 2],
         ['E5', 'C3', 1], ['E5', null, 1], ['E5', 'G3', 2],
-        // Jin-gle all the way!
         ['E5', 'C3', 1], ['G5', null, 1], ['C5', 'G3', 1.5], ['D5', null, 0.5],
         ['E5', 'C3', 4],
 
-        // Oh what fun it is to ride
         ['F5', 'F3', 1], ['F5', null, 1], ['F5', 'F3', 1.5], ['F5', null, 0.5],
         ['F5', 'C3', 1], ['E5', null, 1], ['E5', 'C3', 1], ['E5', null, 0.5], ['E5', null, 0.5],
-        // In a one-horse o-pen sleigh!
         ['G5', 'G3', 1], ['G5', null, 1], ['F5', 'G3', 1], ['D5', null, 1],
         ['C5', 'C3', 4]
       ];
@@ -617,7 +644,6 @@
         osc.type = type;
         osc.frequency.setValueAtTime(freq, startTime);
 
-        // Snappy retro chiptune envelope
         gain.gain.setValueAtTime(0.0001, startTime);
         gain.gain.linearRampToValueAtTime(peakGain, startTime + 0.012);
         gain.gain.exponentialRampToValueAtTime(peakGain * 0.65, startTime + duration * 0.65);
@@ -634,9 +660,7 @@
 
       score.forEach(([leadKey, bassKey, len]) => {
         const dur = len * beat;
-        // Lead melody: square wave (classic NES/GameBoy pulse channel)
         triggerVoice(NOTES[leadKey], 'square', cursor, dur, 0.065);
-        // Bass accompaniment: triangle wave (classic 8-bit triangle channel)
         if (bassKey) {
           triggerVoice(NOTES[bassKey], 'triangle', cursor, dur * 1.4, 0.09);
         }
@@ -644,20 +668,33 @@
       });
     }
 
-    function toggleCard() {
+    function openCard() {
       const card = document.getElementById('christmas-card');
-      const willOpen = !card.classList.contains('open');
-
+      if (card.classList.contains('open')) return;
       requestAnimationFrame(() => {
-        card.classList.toggle('open');
+        card.classList.add('open');
       });
-
-      if (willOpen) {
-        playChiptuneJingleBells();
-      } else {
-        stopChiptune();
-      }
+      playChiptuneJingleBells();
     }
+
+    function closeCard() {
+      const card = document.getElementById('christmas-card');
+      if (!card.classList.contains('open')) return;
+      requestAnimationFrame(() => {
+        card.classList.remove('open');
+      });
+      stopChiptune();
+    }
+
+    document.getElementById('front-face').addEventListener('click', (e) => {
+      e.stopPropagation();
+      openCard();
+    });
+
+    document.getElementById('close-card-btn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      closeCard();
+    });
 
     // Populate Fairy Lights inside both left and right card pages
     function populateInnerLights(containerId, count) {
@@ -672,61 +709,552 @@
     populateInnerLights('lights-left', 9);
     populateInnerLights('lights-right', 9);
 
-    // Scoped Snowfall Animation inside a given card page canvas
-    function initPageSnow(canvasId, flakeCount) {
-      const canvas = document.getElementById(canvasId);
-      const ctx = canvas.getContext('2d');
+    // =========================================================================
+    // SHARED TWO-PANE SNOW ACCUMULATION (0px -> 48px PEAKS/TROUGHS) &
+    // CROSS-PANE SNOWBALL ROLLING & SNOWMAN STACKING (PANE A <-> PANE B)
+    //
+    // Snowman Tier Anatomy (for stacks >= 3):
+    //   - Depth 1 (bottom):           One 'base'
+    //   - Depth 2 .. (totalTiers-2):  # 'torso' segments -> # Buttons each (absorbs >3 balls)
+    //   - Depth (totalTiers - 1):     One 'neck' -> 1 Scarf + Buttons
+    //   - Depth (totalTiers):         One 'head' -> Face + 1 Hat
+    // =========================================================================
+    (function initSharedDualPaneSnow() {
+      const card = document.getElementById('christmas-card');
+      const canvasLeft = document.getElementById('snow-left');
+      const canvasRight = document.getElementById('snow-right');
+      const ctxLeft = canvasLeft.getContext('2d');
+      const ctxRight = canvasRight.getContext('2d');
 
-      function resizeCanvas() {
-        canvas.width = canvas.parentElement.clientWidth || 340;
-        canvas.height = canvas.parentElement.clientHeight || 460;
+      let paneW = 332;
+      let paneH = 452;
+
+      function syncCanvasSizes() {
+        paneW = canvasRight.parentElement.clientWidth || 332;
+        paneH = canvasRight.parentElement.clientHeight || 452;
+        canvasLeft.width = paneW;
+        canvasLeft.height = paneH;
+        canvasRight.width = paneW;
+        canvasRight.height = paneH;
       }
 
-      resizeCanvas();
-      window.addEventListener('resize', resizeCanvas);
+      syncCanvasSizes();
+      window.addEventListener('resize', syncCanvasSizes);
 
-      const snowflakes = [];
-      for (let i = 0; i < flakeCount; i++) {
-        snowflakes.push({
-          x: Math.random() * canvas.width,
-          y: Math.random() * canvas.height,
-          radius: Math.random() * 2.6 + 0.9,
-          speedY: Math.random() * 1.1 + 0.4,
+      const COLS_PER_PANE = 90;
+      const TOTAL_COLS = COLS_PER_PANE * 2;
+      const MAX_SNOW_DEPTH = 48;
+      const drift = new Float32Array(TOTAL_COLS);
+
+      const flakes = [];
+      const FLAKE_COUNT = 115;
+      for (let i = 0; i < FLAKE_COUNT; i++) {
+        flakes.push({
+          gx: Math.random() * (paneW * 2),
+          y: Math.random() * paneH,
+          radius: Math.random() * 2.5 + 0.9,
+          speedY: Math.random() * 1.15 + 0.45,
           speedX: Math.random() * 0.6 - 0.3,
           opacity: Math.random() * 0.75 + 0.25
         });
       }
 
-      function draw() {
-        const w = canvas.width;
-        const h = canvas.height;
-        ctx.clearRect(0, 0, w, h);
-
-        snowflakes.forEach(flake => {
-          ctx.beginPath();
-          ctx.arc(flake.x, flake.y, flake.radius, 0, Math.PI * 2);
-          ctx.fillStyle = `rgba(255, 255, 255, ${flake.opacity})`;
-          ctx.fill();
-
-          flake.y += flake.speedY;
-          flake.x += flake.speedX;
-
-          if (flake.y > h) {
-            flake.y = -4;
-            flake.x = Math.random() * w;
-          }
-          if (flake.x > w) flake.x = 0;
-          if (flake.x < 0) flake.x = w;
-        });
-
-        requestAnimationFrame(draw);
+      function getDriftAt(gx) {
+        const totalW = paneW * 2;
+        const clamped = Math.max(0, Math.min(totalW - 0.01, gx));
+        const exactCol = (clamped / totalW) * (TOTAL_COLS - 1);
+        const c0 = Math.floor(exactCol);
+        const c1 = Math.min(TOTAL_COLS - 1, c0 + 1);
+        const t = exactCol - c0;
+        return drift[c0] * (1 - t) + drift[c1] * t;
       }
 
-      draw();
-    }
+      function depositSnow(gx, amount) {
+        const totalW = paneW * 2;
+        const centerCol = Math.round((gx / totalW) * (TOTAL_COLS - 1));
+        const spread = 3;
+        for (let offset = -spread; offset <= spread; offset++) {
+          const c = centerCol + offset;
+          if (c >= 0 && c < TOTAL_COLS) {
+            const falloff = Math.exp(-(offset * offset) / 3.5);
+            drift[c] = Math.min(MAX_SNOW_DEPTH, drift[c] + amount * falloff);
+          }
+        }
+        for (let pass = 0; pass < 2; pass++) {
+          for (let i = 1; i < TOTAL_COLS - 1; i++) {
+            const diffL = drift[i] - drift[i - 1];
+            const diffR = drift[i] - drift[i + 1];
+            if (diffL > 3.2) {
+              const shift = (diffL - 3.2) * 0.25;
+              drift[i] -= shift;
+              drift[i - 1] = Math.min(MAX_SNOW_DEPTH, drift[i - 1] + shift);
+            }
+            if (diffR > 3.2) {
+              const shift = (diffR - 3.2) * 0.25;
+              drift[i] -= shift;
+              drift[i + 1] = Math.min(MAX_SNOW_DEPTH, drift[i + 1] + shift);
+            }
+          }
+        }
+      }
 
-    initPageSnow('snow-left', 55);
-    initPageSnow('snow-right', 55);
+      function harvestSnow(gx, radius, harvestStrength) {
+        const totalW = paneW * 2;
+        const centerCol = Math.round((gx / totalW) * (TOTAL_COLS - 1));
+        const colSpan = Math.max(2, Math.ceil((radius / totalW) * TOTAL_COLS) + 1);
+        let harvestedTotal = 0;
+
+        for (let offset = -colSpan; offset <= colSpan; offset++) {
+          const c = centerCol + offset;
+          if (c >= 0 && c < TOTAL_COLS && drift[c] > 0) {
+            const norm = offset / colSpan;
+            const troughProfile = Math.max(0, 1 - norm * norm);
+            const removed = Math.min(drift[c], harvestStrength * troughProfile);
+            drift[c] = Math.max(0, drift[c] - removed);
+            harvestedTotal += removed;
+          }
+        }
+        return harvestedTotal;
+      }
+
+      const balls = [];
+      let activeBall = null;
+      let dragOffsetX = 0;
+      let dragOffsetY = 0;
+
+      function isMobileSinglePane() {
+        return window.innerWidth <= 720;
+      }
+
+      function eventToGlobalCoords(e, paneIndex) {
+        const canvas = paneIndex === 0 ? canvasLeft : canvasRight;
+        const rect = canvas.getBoundingClientRect();
+        const touch = e.touches ? e.touches[0] : e;
+        const localX = ((touch.clientX - rect.left) / rect.width) * paneW;
+        const localY = ((touch.clientY - rect.top) / rect.height) * paneH;
+        return {
+          gx: paneIndex * paneW + localX,
+          y: localY
+        };
+      }
+
+      function windowClientToGlobalCoords(e) {
+        const touch = e.touches ? e.touches[0] : e;
+        const rectLeft = canvasLeft.getBoundingClientRect();
+        const rectRight = canvasRight.getBoundingClientRect();
+
+        if (isMobileSinglePane()) {
+          const localX = ((touch.clientX - rectRight.left) / rectRight.width) * paneW;
+          const localY = ((touch.clientY - rectRight.top) / rectRight.height) * paneH;
+          return { gx: paneW + localX, y: localY };
+        }
+
+        const combinedLeft = rectLeft.left;
+        const combinedRight = rectRight.right;
+        const combinedWidth = combinedRight - combinedLeft;
+        const relX = (touch.clientX - combinedLeft) / combinedWidth;
+        const relY = (touch.clientY - rectRight.top) / rectRight.height;
+
+        return {
+          gx: relX * (paneW * 2),
+          y: relY * paneH
+        };
+      }
+
+      function findBallAt(gx, y) {
+        for (let i = balls.length - 1; i >= 0; i--) {
+          const b = balls[i];
+          const dx = gx - b.gx;
+          const dy = y - b.y;
+          if (dx * dx + dy * dy <= (b.r + 10) * (b.r + 10)) {
+            return b;
+          }
+        }
+        return null;
+      }
+
+      function isDescendant(candidateParentId, ballId) {
+        let curr = balls.find(b => b.id === candidateParentId);
+        while (curr) {
+          if (curr.id === ballId) return true;
+          curr = curr.parentId ? balls.find(b => b.id === curr.parentId) : null;
+        }
+        return false;
+      }
+
+      function handlePointerDown(e, paneIndex) {
+        if (!card.classList.contains('open')) return;
+        const pos = eventToGlobalCoords(e, paneIndex);
+
+        const hit = findBallAt(pos.gx, pos.y);
+        if (hit) {
+          activeBall = hit;
+          hit.parentId = null;
+          dragOffsetX = pos.gx - hit.gx;
+          dragOffsetY = pos.y - hit.y;
+          e.stopPropagation();
+          e.preventDefault();
+          return;
+        }
+
+        const localDrift = getDriftAt(pos.gx);
+        const surfaceY = paneH - localDrift;
+        if (localDrift > 1.0 && pos.y >= surfaceY - 22) {
+          const scooped = harvestSnow(pos.gx, 10, 4.5);
+          if (scooped > 0.2) {
+            const startR = Math.min(11, 6.5 + scooped * 0.25);
+            const newBall = {
+              id: Date.now() + Math.random(),
+              gx: pos.gx,
+              y: Math.min(paneH - startR - 1, pos.y),
+              r: startR,
+              vx: 0,
+              vy: 0,
+              parentId: null
+            };
+            balls.push(newBall);
+            activeBall = newBall;
+            dragOffsetX = 0;
+            dragOffsetY = 0;
+            e.stopPropagation();
+            e.preventDefault();
+          }
+        }
+      }
+
+      function handlePointerMove(e) {
+        if (!activeBall) return;
+        const pos = windowClientToGlobalCoords(e);
+        const minX = isMobileSinglePane() ? paneW + activeBall.r + 4 : activeBall.r + 4;
+        const maxX = paneW * 2 - activeBall.r - 4;
+
+        const targetX = Math.max(minX, Math.min(maxX, pos.gx - dragOffsetX));
+        const targetY = Math.max(activeBall.r + 22, Math.min(paneH - activeBall.r - 2, pos.y - dragOffsetY));
+
+        const dx = targetX - activeBall.gx;
+        const dy = targetY - activeBall.y;
+        const dist = Math.hypot(dx, dy);
+
+        activeBall.gx = targetX;
+        activeBall.y = targetY;
+        activeBall.vx = dx * 0.35;
+        activeBall.vy = dy * 0.35;
+
+        const localDrift = getDriftAt(activeBall.gx);
+        const surfaceY = paneH - localDrift;
+        if (localDrift > 0.3 && activeBall.y + activeBall.r >= surfaceY - 12 && dist > 0.2) {
+          const harvested = harvestSnow(activeBall.gx, activeBall.r, dist * 0.14);
+          if (harvested > 0 && activeBall.r < 25) {
+            activeBall.r = Math.min(25, activeBall.r + harvested * 0.16);
+          }
+        }
+
+        e.preventDefault();
+      }
+
+      function handlePointerUp() {
+        if (!activeBall) return;
+
+        let bestTarget = null;
+        let bestDist = Infinity;
+
+        for (const other of balls) {
+          if (other.id === activeBall.id) continue;
+          if (isDescendant(other.id, activeBall.id)) continue;
+          if (balls.some(b => b.parentId === other.id)) continue;
+
+          const d = Math.hypot(activeBall.gx - other.gx, activeBall.y - other.y);
+          if (d < other.r + activeBall.r + 16 && activeBall.y <= other.y + 8) {
+            if (d < bestDist) {
+              bestDist = d;
+              bestTarget = other;
+            }
+          }
+        }
+
+        if (bestTarget) {
+          activeBall.parentId = bestTarget.id;
+          activeBall.vx = 0;
+          activeBall.vy = 0;
+          if (activeBall.r > bestTarget.r * 0.94) {
+            activeBall.r = Math.max(7.5, bestTarget.r * 0.84);
+          }
+        }
+
+        activeBall = null;
+      }
+
+      canvasLeft.addEventListener('mousedown', (e) => handlePointerDown(e, 0));
+      canvasRight.addEventListener('mousedown', (e) => handlePointerDown(e, 1));
+      window.addEventListener('mousemove', handlePointerMove);
+      window.addEventListener('mouseup', handlePointerUp);
+
+      canvasLeft.addEventListener('touchstart', (e) => handlePointerDown(e, 0), { passive: false });
+      canvasRight.addEventListener('touchstart', (e) => handlePointerDown(e, 1), { passive: false });
+      window.addEventListener('touchmove', handlePointerMove, { passive: false });
+      window.addEventListener('touchend', handlePointerUp);
+
+      function getStackDepth(ball) {
+        let depth = 1;
+        let curr = ball;
+        while (curr.parentId) {
+          const parent = balls.find(b => b.id === curr.parentId);
+          if (!parent) break;
+          depth++;
+          curr = parent;
+        }
+        return depth;
+      }
+
+      function getTotalStackHeight(baseBall) {
+        let count = 1;
+        let curr = baseBall;
+        while (true) {
+          const child = balls.find(b => b.parentId === curr.id);
+          if (!child) break;
+          count++;
+          curr = child;
+        }
+        return count;
+      }
+
+      function drawPaneDrift(ctx, paneIndex) {
+        const startCol = paneIndex * COLS_PER_PANE;
+        const endCol = startCol + COLS_PER_PANE;
+
+        let hasSnow = false;
+        for (let c = startCol; c < endCol; c++) {
+          if (drift[c] > 0.05) {
+            hasSnow = true;
+            break;
+          }
+        }
+        if (!hasSnow) return;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(0, paneH);
+
+        for (let i = 0; i < COLS_PER_PANE; i++) {
+          const colIdx = startCol + i;
+          const x = (i / (COLS_PER_PANE - 1)) * paneW;
+          const y = paneH - drift[colIdx];
+          if (i === 0) {
+            ctx.lineTo(x, y);
+          } else {
+            const prevX = ((i - 1) / (COLS_PER_PANE - 1)) * paneW;
+            const prevY = paneH - drift[colIdx - 1];
+            const midX = (prevX + x) / 2;
+            const midY = (prevY + y) / 2;
+            ctx.quadraticCurveTo(prevX, prevY, midX, midY);
+          }
+        }
+
+        ctx.lineTo(paneW, paneH - drift[endCol - 1]);
+        ctx.lineTo(paneW, paneH);
+        ctx.closePath();
+
+        const grad = ctx.createLinearGradient(0, paneH - MAX_SNOW_DEPTH, 0, paneH);
+        grad.addColorStop(0, 'rgba(255, 255, 255, 0.96)');
+        grad.addColorStop(0.55, 'rgba(235, 245, 255, 0.98)');
+        grad.addColorStop(1, 'rgba(205, 224, 245, 1)');
+        ctx.fillStyle = grad;
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
+        ctx.shadowBlur = 7;
+        ctx.shadowOffsetY = -2;
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawBallOnPane(ctx, ball, paneIndex) {
+        const localX = ball.gx - paneIndex * paneW;
+        if (localX + ball.r + 12 < 0 || localX - ball.r - 12 > paneW) return;
+
+        ctx.save();
+        const grad = ctx.createRadialGradient(
+          localX - ball.r * 0.3,
+          ball.y - ball.r * 0.3,
+          ball.r * 0.1,
+          localX,
+          ball.y,
+          ball.r
+        );
+        grad.addColorStop(0, '#ffffff');
+        grad.addColorStop(0.75, '#eef5fc');
+        grad.addColorStop(1, '#c8daf0');
+
+        ctx.beginPath();
+        ctx.arc(localX, ball.y, ball.r, 0, Math.PI * 2);
+        ctx.fillStyle = grad;
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.42)';
+        ctx.shadowBlur = 6;
+        ctx.shadowOffsetY = 2;
+        ctx.fill();
+        ctx.shadowColor = 'transparent';
+
+        const depth = getStackDepth(ball);
+        let root = ball;
+        while (root.parentId) {
+          const p = balls.find(b => b.id === root.parentId);
+          if (!p) break;
+          root = p;
+        }
+        const totalTiers = getTotalStackHeight(root);
+
+        // Snowman roles when stack has >= 3 tiers:
+        //   - depth === 1:                   One 'base' (plain foundation ball)
+        //   - 2 <= depth <= totalTiers - 1:  # 'torso' segments -> Coal buttons
+        //   - depth === totalTiers - 1:      One 'neck' -> 1 Festive Scarf (worn right below the head!)
+        //   - depth === totalTiers:          One 'head' -> Face + 1 Mini Top Hat
+        if (totalTiers >= 3) {
+          const isTorso = depth >= 2 && depth <= totalTiers - 1;
+          const isNeck  = depth === totalTiers - 1;
+          const isHead  = depth === totalTiers;
+
+          // All torso tiers (including the neck tier, and any extra >3 balls in between) get buttons
+          if (isTorso) {
+            ctx.fillStyle = '#1e293b';
+            ctx.beginPath();
+            ctx.arc(localX, ball.y + ball.r * 0.08, 1.6, 0, Math.PI * 2);
+            ctx.arc(localX, ball.y + ball.r * 0.52, 1.6, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // Exactly ONE 'neck' (the tier immediately under the head) gets 1 Scarf
+          if (isNeck) {
+            const neckY = ball.y - ball.r * 0.82;
+            ctx.strokeStyle = '#dc2626';
+            ctx.lineWidth = 4.2;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(localX - ball.r * 0.72, neckY);
+            ctx.quadraticCurveTo(localX, neckY + 3, localX + ball.r * 0.72, neckY);
+            ctx.stroke();
+
+            ctx.strokeStyle = '#facc15';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.moveTo(localX - ball.r * 0.65, neckY);
+            ctx.quadraticCurveTo(localX, neckY + 3, localX + ball.r * 0.65, neckY);
+            ctx.stroke();
+
+            ctx.strokeStyle = '#dc2626';
+            ctx.lineWidth = 3.8;
+            ctx.beginPath();
+            ctx.moveTo(localX + ball.r * 0.42, neckY + 1);
+            ctx.lineTo(localX + ball.r * 0.65, neckY + ball.r * 0.85);
+            ctx.stroke();
+          }
+
+          // Exactly ONE 'head' (the very top tier) gets the Face + 1 Hat
+          if (isHead) {
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.arc(localX - ball.r * 0.32, ball.y - ball.r * 0.18, 1.5, 0, Math.PI * 2);
+            ctx.arc(localX + ball.r * 0.32, ball.y - ball.r * 0.18, 1.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#f97316';
+            ctx.beginPath();
+            ctx.moveTo(localX, ball.y - ball.r * 0.02);
+            ctx.lineTo(localX + ball.r * 0.65, ball.y + ball.r * 0.08);
+            ctx.lineTo(localX, ball.y + ball.r * 0.16);
+            ctx.closePath();
+            ctx.fill();
+
+            const hatY = ball.y - ball.r * 0.88;
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(localX - ball.r * 0.75, hatY - 2, ball.r * 1.5, 2.5);
+            ctx.fillRect(localX - ball.r * 0.45, hatY - ball.r * 0.75, ball.r * 0.9, ball.r * 0.75);
+            ctx.fillStyle = '#dc2626';
+            ctx.fillRect(localX - ball.r * 0.45, hatY - 4.2, ball.r * 0.9, 2);
+          }
+        }
+
+        ctx.restore();
+      }
+
+      function renderLoop() {
+        const isOpen = card.classList.contains('open');
+        const totalW = paneW * 2;
+
+        ctxLeft.clearRect(0, 0, paneW, paneH);
+        ctxRight.clearRect(0, 0, paneW, paneH);
+
+        flakes.forEach(flake => {
+          flake.y += flake.speedY;
+          flake.gx += flake.speedX;
+
+          if (flake.gx >= totalW) flake.gx -= totalW;
+          if (flake.gx < 0) flake.gx += totalW;
+
+          const groundY = paneH - getDriftAt(flake.gx);
+          if (flake.y >= groundY) {
+            if (isOpen) {
+              depositSnow(flake.gx, 0.34);
+            }
+            flake.y = -4;
+            flake.gx = Math.random() * totalW;
+          }
+
+          if (flake.gx < paneW) {
+            ctxLeft.beginPath();
+            ctxLeft.arc(flake.gx, flake.y, flake.radius, 0, Math.PI * 2);
+            ctxLeft.fillStyle = `rgba(255, 255, 255, ${flake.opacity})`;
+            ctxLeft.fill();
+          } else {
+            ctxRight.beginPath();
+            ctxRight.arc(flake.gx - paneW, flake.y, flake.radius, 0, Math.PI * 2);
+            ctxRight.fillStyle = `rgba(255, 255, 255, ${flake.opacity})`;
+            ctxRight.fill();
+          }
+        });
+
+        drawPaneDrift(ctxLeft, 0);
+        drawPaneDrift(ctxRight, 1);
+
+        balls.forEach(b => {
+          if (b === activeBall) return;
+
+          if (b.parentId) {
+            const parent = balls.find(p => p.id === b.parentId);
+            if (parent) {
+              b.gx += (parent.gx - b.gx) * 0.35;
+              b.y = parent.y - parent.r - b.r * 0.78;
+            } else {
+              b.parentId = null;
+            }
+          } else {
+            b.vy += 0.36;
+            b.gx += b.vx;
+            b.y += b.vy;
+            b.vx *= 0.91;
+
+            const minX = isMobileSinglePane() ? paneW + b.r + 4 : b.r + 4;
+            const maxX = totalW - b.r - 4;
+            if (b.gx < minX) { b.gx = minX; b.vx *= -0.35; }
+            if (b.gx > maxX) { b.gx = maxX; b.vx *= -0.35; }
+
+            const localSnow = getDriftAt(b.gx);
+            const floorY = paneH - localSnow * 0.6 - b.r * 0.85;
+            if (b.y >= floorY) {
+              b.y = floorY;
+              b.vy = 0;
+            }
+          }
+        });
+
+        const sortedBalls = [...balls].sort((a, b) => getStackDepth(a) - getStackDepth(b));
+        sortedBalls.forEach(ball => {
+          drawBallOnPane(ctxLeft, ball, 0);
+          drawBallOnPane(ctxRight, ball, 1);
+        });
+
+        requestAnimationFrame(renderLoop);
+      }
+
+      renderLoop();
+    })();
   </script>
 </body>
 </html>
